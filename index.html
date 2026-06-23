@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Attendance QR System</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body { margin:0; font-family:Arial; text-align:center; }
+
+#setupSection {
+  background:#f5f5f5;
+  height:100vh;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+}
+
+#qrSection {
+  display:none;
+  height:100vh;
+  background:white;
+  justify-content:center;
+  align-items:center;
+  flex-direction:column;
+  position:relative;
+}
+
+#homeBtn {
+  position:absolute;
+  top:20px;
+  left:20px;
+  background:#0078d4;
+  color:white;
+  padding:8px 12px;
+  border-radius:5px;
+  cursor:pointer;
+}
+
+input { padding:10px; margin:8px; width:250px; }
+
+button {
+  padding:10px 20px;
+  margin:8px;
+  border:none;
+  border-radius:5px;
+  cursor:pointer;
+}
+
+.mode-btn {background:#ddd;}
+.mode-btn.active {background:#0078d4;color:white;}
+
+#qr {
+  width:420px;
+  height:420px;
+  opacity:0;
+  transition: opacity 0.7s;
+}
+
+#qr.show {opacity:1;}
+#qr.hide {opacity:0;}
+
+#heading { font-size:24px; color:#0078d4; }
+
+/* Attendance code styling */
+#attendanceCodeDisplay {
+  font-size:40px;
+  color:red;
+  font-weight:bold;
+}
+
+#attendanceInstruction {
+  font-size:14px;
+  margin-bottom:10px;
+}
+
+#timer { font-size:26px; }
+
+/* Small help icon */
+#helpBtn {
+  position:fixed;
+  bottom:15px;
+  right:15px;
+  width:35px;
+  height:35px;
+  background:#0078d4;
+  color:white;
+  border-radius:50%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  font-weight:bold;
+}
+
+#helpPanel {
+  position:fixed;
+  bottom:60px;
+  right:15px;
+  width:240px;
+  background:white;
+  border-radius:8px;
+  padding:10px;
+  display:none;
+  box-shadow:0 0 10px rgba(0,0,0,0.3);
+  text-align:left;
+  font-size:13px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- ✅ SETUP -->
+<div id="setupSection">
+
+<h2>Attendance Setup</h2>
+
+<input type="text" id="formInput" placeholder="Paste Form URL">
+<button onclick="loadLastForm()">Load Last</button>
+
+<input type="text" id="attendanceCodeInput" placeholder="Attendance Code (optional)">
+
+<div>
+<button id="modeNow" class="mode-btn active" onclick="setMode('now')">Start Now</button>
+<button id="modeSchedule" class="mode-btn" onclick="setMode('schedule')">Schedule</button>
+</div>
+
+<div id="timeInputSection" style="display:none;">
+<input type="time" id="startTime">
+</div>
+
+<input type="number" id="minutes" placeholder="Minutes">
+<input type="number" id="seconds" placeholder="Seconds">
+
+<button class="start" onclick="startProcess()">Start</button>
+
+</div>
+
+<!-- ✅ QR -->
+<div id="qrSection">
+
+<button id="homeBtn" onclick="goHome()">🏠</button>
+
+<div id="heading"></div>
+<div id="timer"></div>
+
+<div id="attendanceCodeDisplay"></div>
+<div id="attendanceInstruction"></div>
+
+<img id="qr">
+
+<div>
+<button class="pause" onclick="togglePause(this)">Pause</button>
+<button class="stop" onclick="stopAttendance(false)">Stop</button>
+</div>
+
+</div>
+
+<!-- ✅ Help -->
+<div id="helpBtn" onclick="toggleHelp()">i</div>
+
+<div id="helpPanel">
+  <!-- Each instruction as a collapsible item -->
+  <details style="margin-top:10px;">
+    <summary><strong>1. Form URL & Attendance Code</strong></summary>
+    <ul style="margin-left:20px; list-style-type: disc;">
+      <li>Create an Attendance Sheet Form using Microsoft Forms or any other preferred Form Generator. Once created, copy paste the <b>form URL</b> in the first field.</li>
+<br>
+      <li>Add an optional <b>Attendance Code</b> that students are required to enter when submitting the form. If the form does not have an option to add a code, leave this section out.</li>
+    </ul>
+  </details>
+  <details style="margin-top:10px;">
+    <summary><strong>2. Mode Selection</strong></summary>
+    <ul style="margin-left:20px; list-style-type: disc;">
+      <li>Choose <b>'Start Now'</b> to begin immediately.</li>
+<br>
+      <li>Choose <b>'Schedule'</b> to set a specific start time.</li>
+    </ul>
+  </details>
+  <details style="margin-top:10px;">
+    <summary><strong>3. Set Time & Duration</strong></summary>
+    <ul style="margin-left:20px; list-style-type: disc;">
+      <li>Set the display duration for the QR code. It will auto-hide after this time. For <b>Schedule</b>  it appears at the set time and hides after the duration.</li>
+<br>
+      <li>Use minutes and seconds inputs to specify the total time.</li>
+    </ul>
+  </details>
+  <details style="margin-top:10px;">
+    <summary><strong>4. QR Code Usage</strong></summary>
+    <ul style="margin-left:20px; list-style-type: disc;">
+      <li>A <b>QR code</b> and, the <b>Attendance Code </b> (if provided earlier) will be shown on the next screen. The QR will appear based on the scheduled time and duration set earlier.</li>
+<br>
+      <li>Students should scan this code to mark their attendance.</li>
+    </ul>
+  </details>
+  <details style="margin-top:10px;">
+    <summary><strong>5. Control & Navigation</strong></summary>
+    <ul style="margin-left:20px; list-style-type: disc;">
+      <li>You can <b>pause</b> or <b>stop</b> the attendance session at any time.</li>
+<br>
+      <li>Use the <b>Home</b> icon on top right to return to the main page.</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+
+let selectedForm=null;
+let attendanceCode="";
+let startTimestamp,endTimestamp;
+let qrInterval,timerInterval,scheduleChecker;
+
+let isActive=false;
+let isPaused=false;
+let pauseTime=0;
+let mode="now";
+
+function setMode(m){
+  mode=m;
+  document.getElementById("modeNow").classList.remove("active");
+  document.getElementById("modeSchedule").classList.remove("active");
+
+  if(m==="now"){
+    document.getElementById("modeNow").classList.add("active");
+    document.getElementById("timeInputSection").style.display="none";
+  } else {
+    document.getElementById("modeSchedule").classList.add("active");
+    document.getElementById("timeInputSection").style.display="block";
+  }
+}
+
+function loadLastForm(){
+  const saved=localStorage.getItem("lastForm");
+  if(saved) document.getElementById("formInput").value=saved;
+}
+
+function startProcess(){
+
+  const form=document.getElementById("formInput").value;
+  attendanceCode=document.getElementById("attendanceCodeInput").value.trim();
+
+  const min=parseInt(document.getElementById("minutes").value)||0;
+  const sec=parseInt(document.getElementById("seconds").value)||0;
+
+  const totalMs=(min*60+sec)*1000;
+
+  if(!form || totalMs<=0){
+    alert("Fill required fields");
+    return;
+  }
+
+  selectedForm=form;
+  localStorage.setItem("lastForm",form);
+
+  let now=Date.now();
+
+  if(mode==="now"){
+    startTimestamp=now;
+  } else {
+    const t=document.getElementById("startTime").value;
+    if(!t){ alert("Select time"); return;}
+    const [h,m]=t.split(":");
+    let d=new Date();
+    d.setHours(h,m,0);
+    startTimestamp=d.getTime();
+  }
+
+  endTimestamp=startTimestamp+totalMs;
+
+  document.getElementById("setupSection").style.display="none";
+  document.getElementById("qrSection").style.display="flex";
+
+  // ✅ IMPORTANT: DO NOT SHOW CODE HERE ANYMORE
+
+  const qr=document.getElementById("qr");
+  qr.classList.remove("hide","show");
+
+  scheduleChecker=setInterval(checkSchedule,1000);
+}
+
+function checkSchedule(){
+
+  const now=Date.now();
+
+  if(now<startTimestamp){
+
+    const diff=startTimestamp-now;
+    const min=Math.floor(diff/60000);
+    const sec=Math.floor((diff%60000)/1000);
+
+    document.getElementById("heading").innerText="⏳ Waiting...";
+    document.getElementById("timer").innerText=
+      "Starts in "+min+"m "+sec+"s";
+    return;
+  }
+
+  if(now>=startTimestamp && now<=endTimestamp){
+
+    if(!isActive){
+      isActive=true;
+
+      document.getElementById("heading").innerText="✅ Attendance Started";
+
+      // ✅ SHOW CODE ONLY WHEN QR STARTS
+      if(attendanceCode){
+        document.getElementById("attendanceCodeDisplay").innerText = attendanceCode;
+        document.getElementById("attendanceInstruction").innerText =
+          "(enter this code in Attendance sheet)";
+      }
+
+      updateQR();
+
+      const qr=document.getElementById("qr");
+      qr.classList.remove("hide");
+      qr.classList.add("show");
+
+      qrInterval=setInterval(updateQR,10000);
+      timerInterval=setInterval(updateTimer,1000);
+    }
+  }
+}
+
+function updateQR(){
+  if(!isActive || isPaused) return;
+
+  const qrUrl="https://api.qrserver.com/v1/create-qr-code/?size=420x420&data="+
+    encodeURIComponent(selectedForm);
+
+  document.getElementById("qr").src=qrUrl;
+}
+
+function updateTimer(){
+
+  if(isPaused) return;
+
+  const remaining=endTimestamp-Date.now();
+
+  if(remaining<=0){
+    stopAttendance(true);
+    return;
+  }
+
+  document.getElementById("timer").innerText=
+    Math.floor(remaining/60000)+"m "+
+    Math.floor((remaining%60000)/1000)+"s";
+}
+
+function togglePause(btn){
+
+  if(!isPaused){
+    isPaused=true;
+    pauseTime=Date.now();
+    btn.innerText="Resume";
+  } else {
+    isPaused=false;
+    const pausedDuration=Date.now()-pauseTime;
+    endTimestamp+=pausedDuration;
+    btn.innerText="Pause";
+  }
+}
+
+function stopAttendance(auto){
+
+  isActive=false;
+  isPaused=false;
+
+  clearInterval(qrInterval);
+  clearInterval(timerInterval);
+  clearInterval(scheduleChecker);
+
+  const qr=document.getElementById("qr");
+  qr.classList.remove("show");
+  qr.classList.add("hide");
+
+  setTimeout(()=>{
+    qr.src="";
+  },700);
+
+  // ✅ hide code
+  document.getElementById("attendanceCodeDisplay").innerText="";
+  document.getElementById("attendanceInstruction").innerText="";
+
+  document.getElementById("heading").innerText =
+    auto ? "⛔ Attendance Time Over" : "⛔ Attendance Stopped";
+
+  document.getElementById("timer").innerText="";
+}
+
+function goHome(){
+  location.reload();
+}
+
+function toggleHelp(){
+  const panel=document.getElementById("helpPanel");
+  panel.style.display = (panel.style.display==="block") ? "none" : "block";
+}
+
+</script>
+</body>
+</html>
